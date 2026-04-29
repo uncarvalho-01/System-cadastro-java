@@ -1,0 +1,179 @@
+import java.util.*;
+
+// --- 1. ENUMS (Organização e Regras de Negócio) ---
+enum Perfil { ADMINISTRADOR, GERENTE, COLABORADOR }
+enum StatusProjeto { PLANEJADO, EM_ANDAMENTO, CONCLUIDO, CANCELADO }
+
+// --- 2. MODELOS (POO: Associação e Agregação) ---
+
+class Usuario {
+    private String nome, cpf, cargo;
+    private Perfil perfil;
+
+    public Usuario(String nome, String cpf, String cargo, Perfil perfil) {
+        this.nome = nome;
+        this.cpf = cpf;
+        this.cargo = cargo;
+        this.perfil = perfil;
+    }
+
+    public String getNome() { return nome; }
+    
+    @Override
+    public String toString() {
+        return String.format("Nome: %-15s | Cargo: %-10s | Perfil: %s", nome, cargo, perfil);
+    }
+}
+
+class Equipe {
+    private String nome;
+    private List<Usuario> membros = new ArrayList<>(); // REQUISITO 1: Agregação
+
+    public Equipe(String nome) {
+        this.nome = nome;
+    }
+
+    public void adicionarMembro(Usuario u) {
+        if (u != null) membros.add(u);
+    }
+
+    public String getNome() { return nome; }
+    public List<Usuario> getMembros() { return membros; }
+    
+    @Override
+    public String toString() {
+        return nome + " (" + membros.size() + " membros)";
+    }
+}
+
+class Projeto {
+    private String nome;
+    private StatusProjeto status;
+    private Equipe equipeAlocada; // REQUISITO 1: Associação (Projeto TEM UMA Equipe)
+
+    public Projeto(String nome, Equipe equipe) {
+        this.nome = nome;
+        this.equipeAlocada = equipe;
+        this.status = StatusProjeto.PLANEJADO;
+    }
+
+    @Override
+    public String toString() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("\n======================================\n");
+        sb.append("PROJETO: ").append(nome).append("\n");
+        sb.append("STATUS: ").append(status).append("\n");
+        sb.append("EQUIPE: ").append(equipeAlocada.getNome()).append("\n");
+        sb.append("MEMBROS ALOCADOS:\n");
+        for (Usuario u : equipeAlocada.getMembros()) {
+            sb.append("  - ").append(u.getNome()).append(" (").append(u.getCargo()).append(")\n");
+        }
+        sb.append("======================================");
+        return sb.toString();
+    }
+}
+
+// --- 3. CLASSE PRINCIPAL (Interface e Banco de Dados Simulado) ---
+
+public class MyClass {
+    // REQUISITO 3: Persistência em Memória (Simulando SGBD)
+    private static List<Usuario> dbUsuarios = new ArrayList<>();
+    private static List<Equipe> dbEquipes = new ArrayList<>();
+    private static List<Projeto> dbProjetos = new ArrayList<>();
+    private static Scanner scanner = new Scanner(System.in);
+
+    public static void main(String[] args) {
+        // Dados iniciais para o sistema não começar vazio
+        Usuario admin = new Usuario("Miguel (Admin)", "123", "Dev", Perfil.ADMINISTRADOR);
+        dbUsuarios.add(admin);
+
+        while (true) {
+            // REQUISITO 2: Interface CLI Robusta
+            System.out.println("\n>>> SISTEMA ORACLE - GESTÃO DE EQUIPES <<<");
+            System.out.println("1. Cadastrar Usuário");
+            System.out.println("2. Criar Equipe (Alocar Membros)");
+            System.out.println("3. Criar Projeto (Vincular Equipe)");
+            System.out.println("4. Relatório Geral");
+            System.out.println("0. Sair");
+            System.out.print("Opção: ");
+
+            String opcao = scanner.nextLine();
+
+            if (opcao.equals("0")) break;
+
+            switch (opcao) {
+                case "1": cadastrarUsuario(); break;
+                case "2": criarEquipe(); break;
+                case "3": criarProjeto(); break;
+                case "4": exibirRelatorio(); break;
+                default: System.out.println("Opção inválida!");
+            }
+        }
+    }
+
+    private static void cadastrarUsuario() {
+        System.out.print("Nome: "); String nome = scanner.nextLine();
+        System.out.print("CPF: "); String cpf = scanner.nextLine();
+        System.out.print("Cargo: "); String cargo = scanner.nextLine();
+        dbUsuarios.add(new Usuario(nome, cpf, cargo, Perfil.COLABORADOR));
+        System.out.println("✔ Usuário cadastrado!");
+    }
+
+    private static void criarEquipe() {
+        if (dbUsuarios.isEmpty()) {
+            System.out.println("❌ Cadastre usuários primeiro!");
+            return;
+        }
+        System.out.print("Nome da Equipe: "); String nomeE = scanner.nextLine();
+        Equipe novaEquipe = new Equipe(nomeE);
+
+        System.out.println("Selecione os membros (digite o ID ou 'fim'):");
+        for (int i = 0; i < dbUsuarios.size(); i++) {
+            System.out.println(i + " - " + dbUsuarios.get(i).getNome());
+        }
+
+        while (true) {
+            System.out.print("ID do usuário: ");
+            String entrada = scanner.nextLine();
+            if (entrada.equalsIgnoreCase("fim")) break;
+            try {
+                int id = Integer.parseInt(entrada);
+                novaEquipe.adicionarMembro(dbUsuarios.get(id));
+                System.out.println("✔ Membro adicionado.");
+            } catch (Exception e) {
+                System.out.println("❌ ID inválido.");
+            }
+        }
+        dbEquipes.add(novaEquipe);
+    }
+
+    private static void criarProjeto() {
+        if (dbEquipes.isEmpty()) {
+            System.out.println("❌ Crie uma equipe primeiro!");
+            return;
+        }
+        System.out.print("Nome do Projeto: "); String nomeP = scanner.nextLine();
+        
+        System.out.println("Escolha a equipe responsável:");
+        for (int i = 0; i < dbEquipes.size(); i++) {
+            System.out.println(i + " - " + dbEquipes.get(i).getNome());
+        }
+        
+        try {
+            int idEq = Integer.parseInt(scanner.nextLine());
+            dbProjetos.add(new Projeto(nomeP, dbEquipes.get(idEq)));
+            System.out.println("✔ Projeto criado com equipe alocada!");
+        } catch (Exception e) {
+            System.out.println("❌ Erro ao vincular equipe.");
+        }
+    }
+
+    private static void exibirRelatorio() {
+        System.out.println("\n--- RELATÓRIO DE PORTFÓLIO ---");
+        if (dbProjetos.isEmpty()) {
+            System.out.println("Nenhum projeto lançado.");
+        } else {
+            for (Projeto p : dbProjetos) System.out.println(p);
+        }
+    }
+}
